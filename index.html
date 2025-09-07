@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Socket.IO Tester - MarketPro</title>
+    <script src="https://cdn.socket.io/4.6.0/socket.io.min.js"></script>
+    <style>
+        /* Base styles */
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            line-height: 1.6;
+            color: #333;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+        h1 {
+            color: #1a73e8;
+            margin-bottom: 8px;
+        }
+
+        /* Connection panel layout */
+        .connection-panel {
+            display: flex;
+            gap: 20px;
+            margin-bottom: 20px;
+        }
+        .connection-box {
+            flex: 1;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 15px;
+            margin-bottom: 20px;
+        }
+        .connection-box.ticker {
+            border-left: 4px solid #4285f4;
+        }
+        .connection-box.crypto {
+            border-left: 4px solid #34a853;
+        }
+
+        /* Form elements */
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        .form-group input {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+        }
+
+        /* Buttons */
+        button {
+            background-color: #1a73e8;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+        }
+        button:hover {
+            background-color: #155db1;
+        }
+        button.disconnect {
+            background-color: #dc3545;
+        }
+        button.disconnect:hover {
+            background-color: #b52d3a;
+        }
+
+        /* Status indicators */
+        .status {
+            padding: 5px 10px;
+            border-radius: 4px;
+            display: inline-block;
+            margin-bottom: 10px;
+        }
+        .connected {
+            background-color: #d4edda;
+            color: #155724;
+        }
+        .disconnected {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .connecting {
+            background-color: #fff3cd;
+            color: #856404;
+        }
+        .counter {
+            font-size: 12px;
+            color: #6c757d;
+            margin-left: 10px;
+        }
+
+        /* Event labels */
+        .event-label {
+            display: inline-block;
+            padding: 3px 6px;
+            border-radius: 4px;
+            font-size: 12px;
+            margin-right: 8px;
+        }
+        .event-label.ticker {
+            background-color: #4285f4;
+            color: white;
+        }
+        .event-label.crypto {
+            background-color: #34a853;
+            color: white;
+        }
+
+        /* Log container */
+        .log-container {
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            padding: 10px;
+            height: 300px;
+            overflow-y: auto;
+            background-color: #f8f9fa;
+            margin-top: 20px;
+        }
+        .log-entry {
+            margin-top: 5px;
+            padding: 5px;
+            border-bottom: 1px solid #eee;
+            animation: fadeIn 0.3s ease-in;
+        }
+        .log-entry.ticker {
+            border-left: 3px solid #4285f4;
+        }
+        .log-entry.crypto {
+            border-left: 3px solid #34a853;
+        }
+        .log-entry.error {
+            border-left: 3px solid #dc3545;
+            color: #dc3545;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(-5px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Tab navigation */
+        .tab-panel {
+            margin-top: 20px;
+        }
+        .tab-buttons {
+            display: flex;
+            gap: 5px;
+            margin-bottom: 10px;
+        }
+        .tab-button {
+            padding: 8px 16px;
+            cursor: pointer;
+            border-radius: 4px 4px 0 0;
+            border: 1px solid #ddd;
+            background-color: #f8f9fa;
+        }
+        .tab-button.active {
+            background-color: #fff;
+            border-bottom: none;
+            font-weight: bold;
+        }
+        .tab-button.ticker {
+            color: #4285f4;
+        }
+        .tab-button.crypto {
+            color: #34a853;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>MarketPro Socket.IO Tester</h1>
+        <p>This tool allows you to test connections to Socket.IO servers and monitor ticker events separately</p>
+        <div id="environment-info" style="background-color: #e8f0fe; padding: 10px; border-radius: 4px; margin-bottom: 15px; font-family: monospace;">
+            <!-- Environment info will be added by JavaScript -->
+        </div>
+        
+        <div class="connection-panel">
+            <!-- tickerUpdate Connection -->
+            <div class="connection-box ticker">
+                <h2><span class="event-label ticker">tickerUpdate</span> Connection</h2>
+                <div id="ticker-status" class="status disconnected">Disconnected</div>
+                
+                <div class="form-group">
+                    <label for="ticker-url">Connection URL:</label>
+                    <input type="text" id="ticker-url" value="https://admin.getmarketpro.app">
+                </div>
+                
+                <div class="form-group">
+                    <label for="ticker-path">Path:</label>
+                    <input type="text" id="ticker-path" value="/ws">
+                </div>
+                
+                <div class="form-group">
+                    <label for="ticker-namespace">Namespace:</label>
+                    <input type="text" id="ticker-namespace" value="/ws">
+                </div>
+                
+                <button id="ticker-connect">Connect</button>
+                <button id="ticker-disconnect" class="disconnect" disabled>Disconnect</button>
+                <span id="ticker-counter" class="counter">Messages received: 0</span>
+            </div>
+            
+            <!-- ticker-crypto Connection -->
+            <div class="connection-box crypto">
+                <h2><span class="event-label crypto">ticker-crypto</span> Connection</h2>
+                <div id="crypto-status" class="status disconnected">Disconnected</div>
+                
+                <div class="form-group">
+                    <label for="crypto-url">Connection URL:</label>
+                    <input type="text" id="crypto-url" value="https://admin.getmarketpro.app">
+                </div>
+                
+                <div class="form-group">
+                    <label for="crypto-path">Path:</label>
+                    <input type="text" id="crypto-path" value="/ws">
+                </div>
+                
+                <div class="form-group">
+                    <label for="crypto-namespace">Namespace:</label>
+                    <input type="text" id="crypto-namespace" value="/ws">
+                </div>
+                
+                <button id="crypto-connect">Connect</button>
+                <button id="crypto-disconnect" class="disconnect" disabled>Disconnect</button>
+                <span id="crypto-counter" class="counter">Messages received: 0</span>
+            </div>
+        </div>
+        
+        <div class="tab-panel">
+            <h2>Event Log <button id="clear-logs">Clear Logs</button></h2>
+            <div class="tab-buttons">
+                <div class="tab-button ticker active" data-target="all">All Events</div>
+                <div class="tab-button ticker" data-target="ticker">tickerUpdate</div>
+                <div class="tab-button crypto" data-target="crypto">ticker-crypto</div>
+            </div>
+            <div id="log-container" class="log-container"></div>
+        </div>
+    </div>
+    
+    <script>
+        (function() {
+            // Global connection objects
+            let tickerClient = null;
+            let cryptoClient = null;
+            
+            // Message counters
+            let tickerCounter = 0;
+            let cryptoCounter = 0;
+            
+            // Default configuration
+            const defaultConfig = {
+                tickerUrl: "",
+                tickerPath: "/",
+                tickerNamespace: "/",
+                cryptoUrl: "",
+                cryptoPath: "/",
+                cryptoNamespace: "/"
+            };
+            
+            /**
+             * Parse URL parameters to extract configuration
+             * @returns {Object} Configuration object with params from URL
+             */
+            function getConfigFromUrl() {
+                const params = new URLSearchParams(window.location.search);
+                return {
+                    tickerUrl: params.get('tickerUrl') || defaultConfig.tickerUrl,
+                    tickerPath: params.get('tickerPath') || defaultConfig.tickerPath,
+                    tickerNamespace: params.get('tickerNamespace') || defaultConfig.tickerNamespace,
+                    cryptoUrl: params.get('cryptoUrl') || defaultConfig.cryptoUrl,
+                    cryptoPath: params.get('cryptoPath') || defaultConfig.cryptoPath,
+                    cryptoNamespace: params.get('cryptoNamespace') || defaultConfig.cryptoNamespace
+                };
+            }
+            
+            /**
+             * Adds an entry to the log container
+             * @param {string} message - The message to display
+             * @param {string} type - The type of message (ticker or crypto)
+             * @param {boolean} isError - Whether this is an error message
+             */
+            function addLogEntry(message, type = '', isError = false) {
+                const logContainer = document.getElementById('log-container');
+                const logEntry = document.createElement('div');
+                logEntry.className = `log-entry ${type}`;
+                logEntry.dataset.type = type;
+                
+                if (isError) {
+                    logEntry.className += ' error';
+                }
+                
+                // Apply current filter immediately
+                const activeTab = document.querySelector('.tab-button.active');
+                if (activeTab) {
+                    const target = activeTab.getAttribute('data-target');
+                    if (target !== 'all' && type !== target) {
+                        logEntry.style.display = 'none';
+                    } else {
+                        logEntry.style.display = 'block';
+                    }
+                }
+                
+                const timestamp = new Date().toISOString().substring(11, 23);
+                logEntry.innerHTML = `[${timestamp}] ${message}`;
+                
+                // Insert at the beginning instead of appending to the end
+                if (logContainer.firstChild) {
+                    logContainer.insertBefore(logEntry, logContainer.firstChild);
+                } else {
+                    logContainer.appendChild(logEntry);
+                }
+                
+                // Scroll to the top to see newest entries
+                logContainer.scrollTop = 0;
+            }
+            
+            /**
+             * Filters log entries by type
+             * @param {string} filterType - The type to filter by (all, ticker, crypto)
+             */
+            function filterLogs(filterType) {
+                const allEntries = document.querySelectorAll('.log-entry');
+                allEntries.forEach(entry => {
+                    if (filterType === 'all') {
+                        entry.style.display = 'block';
+                    } else if (entry.dataset.type === filterType) {
+                        entry.style.display = 'block';
+                    } else {
+                        entry.style.display = 'none';
+                    }
+                });
+            }
+            
+            /**
+             * Establishes a connection to the tickerUpdate socket
+             */
+            function connectTickerSocket() {
+                const url = document.getElementById('ticker-url').value;
+                const path = document.getElementById('ticker-path').value;
+                const namespace = document.getElementById('ticker-namespace').value;
+                
+                try {
+                    document.getElementById('ticker-status').className = 'status connecting';
+                    document.getElementById('ticker-status').textContent = 'Connecting...';
+                    
+                    // Options for Socket.IO connection
+                    const options = {
+                        transports: ['websocket'],
+                        path: path,
+                        reconnection: true,
+                        reconnectionDelay: 1000,
+                        reconnectionAttempts: 5
+                    };
+                    
+                    // Create connection
+                    tickerClient = io(`${url}${namespace}`, options);
+                    
+                    // Connection event handlers
+                    tickerClient.on('connect', () => {
+                        document.getElementById('ticker-status').className = 'status connected';
+                        document.getElementById('ticker-status').textContent = 'Connected';
+                        document.getElementById('ticker-connect').disabled = true;
+                        document.getElementById('ticker-disconnect').disabled = false;
+                        addLogEntry(`tickerUpdate: Connected to ${url}${namespace}`, 'ticker');
+                        
+                        // Event subscription
+                        tickerClient.on('tickerUpdate', (data) => {
+                            tickerCounter++;
+                            document.getElementById('ticker-counter').textContent = `Messages received: ${tickerCounter}`;
+                            addLogEntry(`tickerUpdate: ${JSON.stringify(data)}`, 'ticker');
+                        });
+                    });
+                    
+                    // Error handling
+                    tickerClient.on('connect_error', (error) => {
+                        addLogEntry(`tickerUpdate: Connection error: ${error.message}`, 'ticker', true);
+                    });
+                    
+                    tickerClient.on('connect_timeout', () => {
+                        addLogEntry('tickerUpdate: Connection timeout', 'ticker', true);
+                    });
+                    
+                    tickerClient.on('disconnect', (reason) => {
+                        document.getElementById('ticker-status').className = 'status disconnected';
+                        document.getElementById('ticker-status').textContent = 'Disconnected';
+                        document.getElementById('ticker-connect').disabled = false;
+                        document.getElementById('ticker-disconnect').disabled = true;
+                        addLogEntry(`tickerUpdate: Disconnected: ${reason}`, 'ticker');
+                    });
+                    
+                    tickerClient.on('error', (error) => {
+                        addLogEntry(`tickerUpdate: Error: ${error}`, 'ticker', true);
+                    });
+                    
+                } catch (error) {
+                    document.getElementById('ticker-status').className = 'status disconnected';
+                    document.getElementById('ticker-status').textContent = 'Error';
+                    addLogEntry(`tickerUpdate: Error: ${error.message}`, 'ticker', true);
+                }
+            }
+            
+            /**
+             * Establishes a connection to the ticker-crypto socket
+             */
+            function connectCryptoSocket() {
+                const url = document.getElementById('crypto-url').value;
+                const path = document.getElementById('crypto-path').value;
+                const namespace = document.getElementById('crypto-namespace').value;
+                
+                try {
+                    document.getElementById('crypto-status').className = 'status connecting';
+                    document.getElementById('crypto-status').textContent = 'Connecting...';
+                    
+                    // Options for Socket.IO connection
+                    const options = {
+                        transports: ['websocket'],
+                        path: path,
+                        reconnection: true,
+                        reconnectionDelay: 1000,
+                        reconnectionAttempts: 5,
+                        forceNew: true
+                    };
+                    
+                    // Create connection
+                    cryptoClient = io(`${url}${namespace}`, options);
+                    
+                    // Connection event handlers
+                    cryptoClient.on('connect', () => {
+                        document.getElementById('crypto-status').className = 'status connected';
+                        document.getElementById('crypto-status').textContent = 'Connected';
+                        document.getElementById('crypto-connect').disabled = true;
+                        document.getElementById('crypto-disconnect').disabled = false;
+                        addLogEntry(`ticker-crypto: Connected to ${url}${namespace}`, 'crypto');
+                        
+                        // Try to explicitly subscribe to the crypto event
+                        try {
+                            cryptoClient.emit('subscribe', {
+                                event: 'subscribe',
+                                data: {
+                                    type: 'crypto'
+                                }
+                            });
+                            addLogEntry(`ticker-crypto: Sent subscription request`, 'crypto');
+                        } catch(e) {
+                            addLogEntry(`ticker-crypto: Error sending subscription: ${e.message}`, 'crypto', true);
+                        }
+                        
+                        // Event subscription for ticker-crypto
+                        cryptoClient.on('ticker-crypto', (data) => {
+                            cryptoCounter++;
+                            document.getElementById('crypto-counter').textContent = `Messages received: ${cryptoCounter}`;
+                            addLogEntry(`ticker-crypto: ${JSON.stringify(data)}`, 'crypto');
+                        });
+                        
+                        // Alternative event names
+                        cryptoClient.on('crypto', (data) => {
+                            cryptoCounter++;
+                            document.getElementById('crypto-counter').textContent = `Messages received: ${cryptoCounter}`;
+                            addLogEntry(`crypto event: ${JSON.stringify(data)}`, 'crypto');
+                        });
+                        
+                        cryptoClient.on('cryptoUpdate', (data) => {
+                            cryptoCounter++;
+                            document.getElementById('crypto-counter').textContent = `Messages received: ${cryptoCounter}`;
+                            addLogEntry(`cryptoUpdate event: ${JSON.stringify(data)}`, 'crypto');
+                        });
+                        
+                        // Listen for all events to catch unexpected formats
+                        cryptoClient.onAny((eventName, ...args) => {
+                            if (!['ticker-crypto', 'crypto', 'cryptoUpdate'].includes(eventName)) {
+                                addLogEntry(`Unexpected event '${eventName}': ${JSON.stringify(args)}`, 'crypto');
+                            }
+                        });
+                    });
+                    
+                    // Error handling
+                    cryptoClient.on('connect_error', (error) => {
+                        addLogEntry(`ticker-crypto: Connection error: ${error.message}`, 'crypto', true);
+                    });
+                    
+                    cryptoClient.on('connect_timeout', () => {
+                        addLogEntry('ticker-crypto: Connection timeout', 'crypto', true);
+                    });
+                    
+                    cryptoClient.on('disconnect', (reason) => {
+                        document.getElementById('crypto-status').className = 'status disconnected';
+                        document.getElementById('crypto-status').textContent = 'Disconnected';
+                        document.getElementById('crypto-connect').disabled = false;
+                        document.getElementById('crypto-disconnect').disabled = true;
+                        addLogEntry(`ticker-crypto: Disconnected: ${reason}`, 'crypto');
+                    });
+                    
+                    cryptoClient.on('error', (error) => {
+                        addLogEntry(`ticker-crypto: Error: ${error}`, 'crypto', true);
+                    });
+                    
+                } catch (error) {
+                    document.getElementById('crypto-status').className = 'status disconnected';
+                    document.getElementById('crypto-status').textContent = 'Error';
+                    addLogEntry(`ticker-crypto: Error: ${error.message}`, 'crypto', true);
+                }
+            }
+            
+            /**
+             * Updates the environment info display
+             */
+            function updateEnvironmentInfo() {
+                const tickerUrl = document.getElementById('ticker-url').value;
+                const tickerPath = document.getElementById('ticker-path').value;
+                const tickerNamespace = document.getElementById('ticker-namespace').value;
+                const cryptoUrl = document.getElementById('crypto-url').value;
+                const cryptoPath = document.getElementById('crypto-path').value;
+                const cryptoNamespace = document.getElementById('crypto-namespace').value;
+                
+                const envInfo = document.getElementById('environment-info');
+                envInfo.innerHTML = `
+                    <div><strong>Ticker Socket:</strong> ${tickerUrl}${tickerPath}${tickerNamespace}</div>
+                    <div><strong>Crypto Socket:</strong> ${cryptoUrl}${cryptoPath}${cryptoNamespace}</div>
+                `;
+            }
+            
+            /**
+             * Initialize the application and attach event handlers
+             */
+            function initialize() {
+                // Load configuration from URL parameters
+                const config = getConfigFromUrl();
+                
+                // Set input values from configuration
+                document.getElementById('ticker-url').value = config.tickerUrl;
+                document.getElementById('ticker-path').value = config.tickerPath;
+                document.getElementById('ticker-namespace').value = config.tickerNamespace;
+                document.getElementById('crypto-url').value = config.cryptoUrl;
+                document.getElementById('crypto-path').value = config.cryptoPath;
+                document.getElementById('crypto-namespace').value = config.cryptoNamespace;
+                
+                // Update environment info display
+                updateEnvironmentInfo();
+                
+                // Update URL when inputs change and refresh environment info
+                const handleInputChange = () => {
+                    const newParams = new URLSearchParams();
+                    const tickerUrl = document.getElementById('ticker-url').value;
+                    const tickerPath = document.getElementById('ticker-path').value;
+                    const tickerNamespace = document.getElementById('ticker-namespace').value;
+                    const cryptoUrl = document.getElementById('crypto-url').value;
+                    const cryptoPath = document.getElementById('crypto-path').value;
+                    const cryptoNamespace = document.getElementById('crypto-namespace').value;
+                    
+                    // Only add params that differ from defaults
+                    if (tickerUrl !== defaultConfig.tickerUrl) newParams.set('tickerUrl', tickerUrl);
+                    if (tickerPath !== defaultConfig.tickerPath) newParams.set('tickerPath', tickerPath);
+                    if (tickerNamespace !== defaultConfig.tickerNamespace) newParams.set('tickerNamespace', tickerNamespace);
+                    if (cryptoUrl !== defaultConfig.cryptoUrl) newParams.set('cryptoUrl', cryptoUrl);
+                    if (cryptoPath !== defaultConfig.cryptoPath) newParams.set('cryptoPath', cryptoPath);
+                    if (cryptoNamespace !== defaultConfig.cryptoNamespace) newParams.set('cryptoNamespace', cryptoNamespace);
+                    
+                    // Update URL without reloading the page
+                    const newUrl = newParams.toString() ? 
+                        `${window.location.pathname}?${newParams.toString()}` : 
+                        window.location.pathname;
+                    window.history.replaceState({}, '', newUrl);
+                    
+                    // Update environment info display
+                    updateEnvironmentInfo();
+                };
+                
+                // Add change and input event listeners to all inputs for immediate feedback
+                const inputs = ['ticker-url', 'ticker-path', 'ticker-namespace', 'crypto-url', 'crypto-path', 'crypto-namespace'];
+                inputs.forEach(id => {
+                    const inputElement = document.getElementById(id);
+                    inputElement.addEventListener('change', handleInputChange);
+                    inputElement.addEventListener('input', handleInputChange);
+                });
+                
+                // TickerUpdate connection handlers
+                document.getElementById('ticker-connect').addEventListener('click', connectTickerSocket);
+                document.getElementById('ticker-disconnect').addEventListener('click', () => {
+                    if (tickerClient) {
+                        tickerClient.disconnect();
+                        tickerClient = null;
+                    }
+                });
+                
+                // Crypto connection handlers
+                document.getElementById('crypto-connect').addEventListener('click', connectCryptoSocket);
+                document.getElementById('crypto-disconnect').addEventListener('click', () => {
+                    if (cryptoClient) {
+                        cryptoClient.disconnect();
+                        cryptoClient = null;
+                    }
+                });
+                
+                // Clear logs button
+                document.getElementById('clear-logs').addEventListener('click', () => {
+                    document.getElementById('log-container').innerHTML = '';
+                });
+                
+                // Tab filtering
+                document.querySelectorAll('.tab-button').forEach(tab => {
+                    tab.addEventListener('click', () => {
+                        // Update active tab
+                        document.querySelectorAll('.tab-button').forEach(t => t.classList.remove('active'));
+                        tab.classList.add('active');
+                        
+                        // Apply filter
+                        filterLogs(tab.getAttribute('data-target'));
+                    });
+                });
+                
+                // Set default tab to "All Events"
+                const defaultTab = document.querySelector('.tab-button[data-target="all"]');
+                if (defaultTab) {
+                    defaultTab.click();
+                }
+                
+                // Add copy link button to share current configuration
+                addCopyLinkButton();
+            }
+            
+            /**
+             * Adds a button to copy the current configuration link
+             */
+            function addCopyLinkButton() {
+                const container = document.querySelector('.container');
+                const linkButton = document.createElement('button');
+                linkButton.id = 'copy-link';
+                linkButton.textContent = 'Copy Shareable Link';
+                linkButton.style.marginTop = '20px';
+                linkButton.style.marginBottom = '20px';
+                linkButton.style.backgroundColor = '#4285f4';
+                
+                linkButton.addEventListener('click', () => {
+                    const fullUrl = window.location.href;
+                    navigator.clipboard.writeText(fullUrl)
+                        .then(() => {
+                            linkButton.textContent = 'Link Copied!';
+                            setTimeout(() => {
+                                linkButton.textContent = 'Copy Shareable Link';
+                            }, 2000);
+                        })
+                        .catch(err => {
+                            addLogEntry(`Error copying link: ${err}`, '', true);
+                        });
+                });
+                
+                container.insertBefore(linkButton, document.querySelector('.tab-panel'));
+            }
+            
+            // Initialize when the DOM is fully loaded
+            document.addEventListener('DOMContentLoaded', initialize);
+        })();
+    </script>
+</body>
+</html>
